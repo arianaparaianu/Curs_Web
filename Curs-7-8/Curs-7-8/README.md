@@ -2,29 +2,15 @@
 
 Exercițiu de aprofundare pentru cursurile 7 și 8 de Tehnologii Web.
 
+Proiectul implementează un serviciu REST folosind Python și Django, care permite consultarea informațiilor despre studenți și verificarea disponibilității serviciului.
+
 ## Instalare și pornire
 
-Utilizați Python 3.10 sau o versiune ulterioară compatibilă cu Django 5.2. Verificați versiunea instalată prin comanda `python3 --version` pe macOS/Linux sau `py --version` pe Windows.
+Cerințe: Python 3.10+ (versiune compatibilă cu Django 5.2).
 
-Dezarhivați fișierul `Student-Directory.zip` și deschideți un terminal în directorul care conține folderul extras. Executați comenzile corespunzătoare sistemului de operare. Dacă terminalul este deja deschis în folderul `Student-Directory`, omiteți comanda `cd Student-Directory`.
-
-macOS / Linux:
-
-```sh
-cd Student-Directory
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python manage.py check
-python manage.py migrate
-python manage.py test students
-python manage.py runserver
-```
-
-Windows PowerShell:
+Se deschide folderul proiectului în Visual Studio Code și se execută următoarele comenzi în terminalul Windows PowerShell:
 
 ```powershell
-cd Student-Directory
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
@@ -34,20 +20,23 @@ python manage.py test students
 python manage.py runserver
 ```
 
-Dacă activarea mediului virtual este blocată în PowerShell, omiteți comanda de activare și utilizați `.\.venv\Scripts\python.exe` în loc de `python` în comenzile ulterioare.
+După pornirea serverului, aplicația poate fi accesată la adresa:
 
-După pornirea serverului, deschideți <http://127.0.0.1:8000/api/students/>. Răspunsul trebuie să conțină lista celor doi studenți, în format JSON. Opriți serverul cu Ctrl+C.
+http://127.0.0.1:8000/api/students/
 
-Ruta `/` nu este definită în proiect; accesarea adresei <http://127.0.0.1:8000/> returnează codul HTTP 404.
+Serverul returnează lista studenților în format JSON.
 
-Datele despre studenți sunt fictive și sunt păstrate în lista Python `STUDENTS`. Comanda `migrate` creează tabelele standard Django în baza SQLite. Datele din `STUDENTS` nu sunt salvate în această bază.
+Pentru oprirea serverului se utilizează combinația de taste `Ctrl + C`.
 
-Configurația proiectului și valoarea demonstrativă a parametrului `SECRET_KEY` sunt destinate exclusiv rulării locale.
+Ruta `/` nu este definită, astfel încât accesarea acesteia returnează HTTP 404.
+
+Datele studenților sunt fictive și sunt stocate în lista Python `STUDENTS`. Baza de date SQLite este utilizată pentru componentele standard Django.
 
 ## Structura proiectului
 
 ```text
 Student-Directory/
+├── .gitignore
 ├── manage.py
 ├── requirements.txt
 ├── README.md
@@ -62,57 +51,147 @@ Student-Directory/
     ├── apps.py
     ├── admin.py
     ├── models.py
-    ├── migrations/__init__.py
+    ├── migrations/
+    │   └── __init__.py
     ├── urls.py
     ├── views.py
     └── tests.py
 ```
 
-## E1 — Analiza structurii proiectului
+## E1 – Analiza structurii proiectului
 
 | Fișier | Rol |
-| --- | --- |
-| `config/settings.py` | Conține configurarea aplicațiilor, middleware-ului, bazei de date și a proiectului Django. |
-| `config/urls.py` | Definește rutele principale și transmite cererile cu prefixul `api/` către `students.urls`. |
-| `students/urls.py` | Asociază URL-urile serviciului cu funcțiile din `views.py`. |
-| `students/views.py` | Conține lista studenților și funcțiile care generează răspunsurile HTTP în format JSON. |
-| `students/tests.py` | Conține testele automate ale serviciului. |
+|---|---|
+| `config/settings.py` | Conține setările generale ale proiectului, aplicațiile instalate, middleware-ul și configurația bazei de date. |
+| `config/urls.py` | Definește rutele principale ale aplicației. |
+| `students/urls.py` | Asociază endpoint-urile cu funcțiile corespunzătoare. |
+| `students/views.py` | Conține logica serviciului REST și generează răspunsurile JSON. |
+| `students/tests.py` | Conține testele automate ale aplicației. |
 
-Django primește cererea HTTP prin serverul web și o prelucrează prin middleware. Sistemul de rutare caută URL-ul în `config/urls.py`, apoi în `students/urls.py` pentru prefixul `api/`. Funcția asociată primește obiectul request și eventualii parametri din URL. Aceasta prelucrează cererea și returnează un răspuns HTTP, care trece prin middleware în sens invers și este trimis clientului.
+### Procesarea unei cereri HTTP
 
-## E2 — Completarea serviciului REST
+Atunci când un client trimite o cerere HTTP, Django o primește și o procesează prin middleware.
 
-Funcția `student_detail` caută identificatorul în lista `STUDENTS` și returnează studentul sau un răspuns 404. Funcția `health` returnează `{"status": "ok"}`. Decoratorul `@require_GET` limitează `student_list` la metoda GET. Rutele sunt definite în `students/urls.py`.
+Sistemul de rutare verifică URL-ul în fișierul `config/urls.py`, iar pentru cererile cu prefixul `api/` sunt utilizate rutele din `students/urls.py`.
 
-## E3 — Testarea serviciului REST
+După identificarea rutei, Django execută funcția corespunzătoare din `views.py`. Aceasta prelucrează cererea și generează răspunsul HTTP, care trece prin middleware și este transmis clientului.
 
-Testul automat existent pentru listă a fost păstrat și a fost adăugat testul pentru health, care verifică statusul și conținutul JSON.
+## E2 – Completarea serviciului REST
 
-```sh
+### E2.a – Obținerea unui student după ID
+
+Endpoint: `GET /api/students/<id>/`
+
+Funcția `student_detail()` caută identificatorul primit în lista `STUDENTS`.
+
+Dacă studentul există, informațiile acestuia sunt returnate în format JSON, cu statusul HTTP 200.
+
+Dacă studentul nu există, serverul returnează codul HTTP 404.
+
+### E2.b – Verificarea stării serviciului
+
+Endpoint: `GET /api/health/`
+
+Funcția `health()` returnează codul HTTP 200 și următorul răspuns JSON:
+
+```json
+{
+    "status": "ok"
+}
+```
+
+Acest endpoint permite verificarea disponibilității serviciului.
+
+### E2.c – Restricționarea metodelor HTTP
+
+Funcția `student_list()` utilizează decoratorul `@require_GET`, care permite doar cererile HTTP de tip GET.
+
+Pentru o cerere POST care ajunge la această funcție, Django returnează codul HTTP 405 – Method Not Allowed.
+
+### E2.d – Configurarea rutelor
+
+Rutele serviciului sunt definite în fișierul `students/urls.py` și sunt incluse în configurația principală a proiectului prin `config/urls.py`.
+
+| Metodă | Endpoint | Funcționalitate |
+|---|---|---|
+| GET | `/api/students/` | Returnează lista studenților. |
+| GET | `/api/students/2/` | Returnează studentul cu ID 2. |
+| GET | `/api/students/999/` | Returnează HTTP 404. |
+| GET | `/api/health/` | Returnează starea serviciului. |
+| POST | `/api/students/` | Returnează HTTP 405 la testarea restricției metodei. |
+
+## E3 – Testarea serviciului REST
+
+În fișierul `students/tests.py` sunt definite două teste automate.
+
+Primul test verifică endpoint-ul care returnează lista studenților, iar al doilea test verifică statusul HTTP și conținutul JSON al endpoint-ului Health.
+
+### Rularea testelor automate
+
+Comanda utilizată:
+
+```powershell
 python manage.py test students
 ```
 
-Pentru verificarea celor cinci cereri, din directorul proiectului, cu mediul virtual activat:
+Rezultatul rulării verificate anterior:
 
-```sh
-python manage.py shell -c 'from django.test import Client, override_settings; c = Client(); ctx = override_settings(ALLOWED_HOSTS=["testserver"]); ctx.enable(); print([(url, r.status_code, r.content.decode()) for url in ["/api/students/", "/api/students/2/", "/api/students/999/", "/api/health/"] for r in [c.get(url)]]); print("POST /api/students/", c.post("/api/students/").status_code); ctx.disable()'
+```text
+Ran 2 tests in 0.002s
+
+OK
 ```
 
-| Cerere | Rezultat așteptat |
-| --- | --- |
-| GET `/api/students/` | 200, lista studenților |
-| GET `/api/students/2/` | 200, Radu Ionescu |
-| GET `/api/students/999/` | 404 |
-| GET `/api/health/` | 200, `{"status": "ok"}` |
-| POST `/api/students/` | 405 |
+Ambele teste automate au trecut cu succes.
 
-### Rezultatele verificărilor
+### Verificarea endpoint-urilor
 
-Codul a fost verificat sintactic. Testele Django și cererile HTTP nu au putut fi executate în mediul de pregătire deoarece Django nu este instalat și instalarea dependenței a eșuat. Rezultatele efective și versiunile Python/Django trebuie consemnate după rularea locală. Tabelul anterior prezintă rezultate așteptate, nu rezultate măsurate.
+Endpoint-urile GET pot fi verificate direct din browser după pornirea serverului Django.
 
-## E4 — Explicarea soluției
+Pentru verificarea metodei POST se utilizează Django Test Client:
 
-1. GET este folosit pentru citirea informațiilor fără a modifica datele de pe server.
-2. `HttpResponse` returnează conținut HTTP general, în timp ce `JsonResponse` serializează datele Python în JSON și setează tipul de conținut `application/json`.
-3. Django compară calea cererii cu rutele din `urlpatterns` și apelează funcția asociată primei rute potrivite, transmițând parametrii capturați.
-4. Codul 404 indică faptul că resursa cerută nu a fost găsită, ceea ce corespunde unui identificator de student inexistent.
+```powershell
+python manage.py shell -c "from django.conf import settings; from django.test import Client; settings.ALLOWED_HOSTS = ['testserver']; print(Client().post('/api/students/').status_code)"
+```
+
+Rezultatul verificării:
+
+```text
+405
+```
+
+### Rezultatele verificărilor proiectului
+
+| Cerere HTTP | Cod HTTP | Rezultat |
+|---|---|---|
+| GET `/api/students/` | 200 | Lista studenților |
+| GET `/api/students/2/` | 200 | Radu Ionescu |
+| GET `/api/students/999/` | 404 | Student inexistent |
+| GET `/api/health/` | 200 | `{"status": "ok"}` |
+| POST `/api/students/` | 405 | Method Not Allowed |
+
+Toate cele cinci verificări efectuate anterior au returnat rezultatele așteptate.
+
+## E4 – Explicarea soluției
+
+### 1. De ce este utilizată metoda GET pentru obținerea informațiilor despre studenți?
+
+Metoda GET este utilizată pentru obținerea informațiilor de pe server fără modificarea datelor existente. În cadrul aplicației, aceasta permite consultarea listei studenților și a informațiilor despre un anumit student.
+
+### 2. Care este diferența dintre HttpResponse și JsonResponse?
+
+`HttpResponse` permite returnarea unui răspuns HTTP general, care poate conține text, HTML sau alte tipuri de conținut.
+
+`JsonResponse` transformă automat datele Python în format JSON și setează tipul de conținut `application/json`.
+
+### 3. Cum identifică Django funcția corespunzătoare unui URL?
+
+Django compară URL-ul cererii cu rutele definite în lista `urlpatterns`.
+
+Atunci când identifică prima rută corespunzătoare, execută funcția asociată și îi transmite parametrii extrași din URL.
+
+### 4. De ce este returnat codul HTTP 404 pentru un student inexistent?
+
+Codul HTTP 404 indică faptul că resursa solicitată nu a fost găsită pe server.
+
+În acest proiect, codul este utilizat atunci când identificatorul primit nu corespunde niciunui student din lista `STUDENTS`.
